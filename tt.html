@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d1224">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Time Traveler — Meeting Time Converter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: dark; /* tells Safari/Chrome/Firefox to render native pickers, scrollbars, etc. for a dark page */
+    --bg: #0d1224;
+    --bg-2: #0a0e1d;
+    --panel: #161c37;
+    --panel-2: #1c2444;
+    --line: #2a3260;
+    --text: #e9ecf7;
+    --muted: #8891b8;
+    --amber: #f5a623;
+    --amber-dim: #a97a34;
+    --cyan: #5eead4;
+    --cyan-dim: #3f8f83;
+    --red: #ff6b6b;
+  }
+
+  *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+  html{ -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(94,234,212,0.08), transparent 60%),
+      radial-gradient(1000px 500px at 100% 10%, rgba(245,166,35,0.08), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  .wrap{ max-width: 760px; margin: 0 auto; }
+
+  header{ margin-bottom: 12px; }
+  .eyebrow{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 4px;
+    display:flex; align-items:center; gap:7px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:5px; height:5px; border-radius:50%;
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+  }
+  h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size: clamp(21px, 5.5vw, 27px);
+    margin: 0 0 3px;
+    letter-spacing: -0.01em;
+  }
+  h1 span{ color: var(--amber); }
+  .sub{ color: var(--muted); font-size: 12.5px; max-width: 52ch; line-height:1.35; }
+
+  .board{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+  .board::before{
+    content:"";
+    position:absolute; inset:0 0 auto 0; height:3px;
+    background: linear-gradient(90deg, var(--amber), var(--cyan));
+  }
+
+  .field-row{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 8px; }
+  .field{ flex:1; min-width: 150px; }
+  .field label{
+    display:block;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  input[type="date"], input[type="time"], input.zone-filter, select{
+    width:100%;
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-family:'Inter', sans-serif;
+    font-size: 16px; /* iOS Safari zooms the page on focus if an input's font-size is under 16px */
+    line-height: 1.3;
+    min-height: 42px; /* comfortable tap target on both platforms */
+    outline: none;
+    transition: border-color .15s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input[type="date"]:focus, input[type="time"]:focus, input.zone-filter:focus, select:focus{
+    border-color: var(--cyan);
+  }
+  select{
+    cursor:pointer;
+    /* custom chevron so the control still reads as a dropdown once native appearance is removed
+       (Safari/Chrome drop it entirely with appearance:none; Firefox keeps its own unless we do this too) */
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'><path d='M1 1l6 6 6-6' stroke='%238891b8' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 38px;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator{
+    filter: invert(0.7);
+    cursor:pointer;
+    padding: 4px;
+  }
+  /* Firefox has no calendar-picker-indicator pseudo-element; color-scheme:dark above
+     handles its native icon color, so no extra rule needed here. */
+
+  .zone-filter{ margin-bottom:5px; }
+
+  .match-hint{
+    font-size: 11px;
+    color: var(--cyan-dim);
+    margin-top: 4px;
+    min-height: 14px;
+  }
+
+  .divider{
+    display:flex; align-items:center; gap:8px;
+    margin: 10px 0 2px;
+    color: var(--muted);
+    font-family:'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.07em;
+  }
+  .divider .line{ flex:1; height:1px; background: var(--line); }
+
+  /* Result board - split flap look */
+  .result{
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px;
+    position: relative;
+  }
+  .result-label{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 4px;
+  }
+  .flap-time{
+    font-family:'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: clamp(28px, 8vw, 38px);
+    letter-spacing: 0.02em;
+    color: var(--text);
+    line-height: 1;
+    display:flex;
+    align-items:baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .flap-time .zone-tag{
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--bg);
+    background: var(--cyan);
+    padding: 3px 8px;
+    border-radius: 6px;
+    letter-spacing: 0.03em;
+  }
+  .flap-date{
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--muted);
+    font-family: 'Inter', sans-serif;
+  }
+  .day-shift{
+    display:inline-block;
+    margin-left: 6px;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--bg);
+    background: var(--amber);
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-weight: 600;
+  }
+  .day-shift.none{ display:none; }
+
+  .meta-row{
+    display:flex; gap:14px; margin-top:8px; flex-wrap:wrap;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .meta-row b{ color: var(--text); font-weight:600; }
+
+  .error{
+    color: var(--red);
+    font-size: 12px;
+    margin-top: 6px;
+    display:none;
+  }
+  .error.show{ display:block; }
+
+  footer{
+    margin-top: 10px;
+    text-align:center;
+    color: var(--muted);
+    font-size: 10.5px;
+    line-height: 1.4;
+  }
+
+  @media (prefers-reduced-motion: no-preference){
+    .board, .result{ animation: rise .4s ease both; }
+    .result{ animation-delay: .05s; }
+  }
+  @keyframes rise{
+    from{ opacity:0; transform: translateY(6px); }
+    to{ opacity:1; transform: translateY(0); }
+  }
+
+  input:focus-visible, select:focus-visible{
+    outline: 2px solid var(--cyan);
+    outline-offset: 1px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Departure board · UTC-aware</div>
+    <h1>Time <span>Traveler</span></h1>
+    <p class="sub">Enter their local time — this finds the matching Eastern time, DST-correct for that date.</p>
+  </header>
+
+  <div class="board">
+    <div class="field-row">
+      <div class="field">
+        <label for="meetingDate">Meeting date</label>
+        <input type="date" id="meetingDate">
+      </div>
+      <div class="field">
+        <label for="theirTime">Their local time</label>
+        <input type="time" id="theirTime" value="13:00">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="zoneFilter">Their location</label>
+      <input type="text" class="zone-filter" id="zoneFilter" placeholder="Search a city or country…" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+      <select id="theirZone" size="1"></select>
+      <div class="match-hint" id="theirMatchHint"></div>
+    </div>
+
+    <div class="divider"><span>convert to</span><span class="line"></span></div>
+
+    <div class="field">
+      <label for="yourZone">Your time zone</label>
+      <input type="text" class="zone-filter" id="yourZoneFilter" placeholder="Search a city or country…" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+      <select id="yourZone" size="1"></select>
+      <div class="match-hint" id="yourMatchHint"></div>
+    </div>
+
+    <div class="error" id="errorMsg">Couldn't read that time zone — try picking a different location.</div>
+  </div>
+
+  <div class="result">
+    <div class="result-label">Book the meeting at</div>
+    <div class="flap-time" id="flapTime">— : — <span class="zone-tag" id="flapZoneTag">—</span></div>
+    <div class="flap-date" id="flapDate">Select a date and time above<span class="day-shift none" id="dayShift"></span></div>
+
+    <div class="meta-row">
+      <div>Their time: <b id="metaTheir">—</b></div>
+      <div>UTC offset diff: <b id="metaDiff">—</b></div>
+    </div>
+  </div>
+
+  <footer>Uses your browser's time zone database — DST rules apply for the date selected, past or future.</footer>
+</div>
+
+<script>
+// ---- Zone list: [IANA name, friendly label, region] ----
+// Cities are grouped loosely around major + secondary international airport hubs.
+// Multiple cities correctly share one IANA zone (e.g. Dallas & Chicago both run on
+// America/Chicago) — that's expected, not a duplicate bug.
+const ZONES = [
+  // North America
+  ["America/New_York","New York","North America","United States"],
+  ["America/New_York","Boston","North America","United States"],
+  ["America/New_York","Miami","North America","United States"],
+  ["America/New_York","Atlanta","North America","United States"],
+  ["America/New_York","Washington DC","North America","United States"],
+  ["America/New_York","Philadelphia","North America","United States"],
+  ["America/New_York","Charlotte","North America","United States"],
+  ["America/New_York","Orlando","North America","United States"],
+  ["America/New_York","Tampa","North America","United States"],
+  ["America/New_York","Pittsburgh","North America","United States"],
+  ["America/New_York","Raleigh","North America","United States"],
+  ["America/New_York","Jacksonville","North America","United States"],
+  ["America/Detroit","Detroit","North America","United States"],
+  ["America/Toronto","Toronto","North America","Canada"],
+  ["America/Toronto","Ottawa","North America","Canada"],
+  ["America/Toronto","Montreal","North America","Canada"],
+  ["America/Halifax","Halifax","North America","Canada"],
+  ["America/St_Johns","St. John\'s","North America","Canada"],
+  ["America/Chicago","Chicago","North America","United States"],
+  ["America/Chicago","Dallas","North America","United States"],
+  ["America/Chicago","Houston","North America","United States"],
+  ["America/Chicago","Austin","North America","United States"],
+  ["America/Chicago","San Antonio","North America","United States"],
+  ["America/Chicago","Minneapolis","North America","United States"],
+  ["America/Chicago","Kansas City","North America","United States"],
+  ["America/Chicago","St. Louis","North America","United States"],
+  ["America/Chicago","New Orleans","North America","United States"],
+  ["America/Chicago","Milwaukee","North America","United States"],
+  ["America/Chicago","Memphis","North America","United States"],
+  ["America/Chicago","Nashville","North America","United States"],
+  ["America/Chicago","Oklahoma City","North America","United States"],
+  ["America/Chicago","Omaha","North America","United States"],
+  ["America/Chicago","Winnipeg","North America","Canada"],
+  ["America/Regina","Regina","North America","Canada"],
+  ["America/Denver","Denver","North America","United States"],
+  ["America/Denver","Salt Lake City","North America","United States"],
+  ["America/Denver","Albuquerque","North America","United States"],
+  ["America/Boise","Boise","North America","United States"],
+  ["America/Edmonton","Edmonton","North America","Canada"],
+  ["America/Edmonton","Calgary","North America","Canada"],
+  ["America/Phoenix","Phoenix","North America","United States"],
+  ["America/Los_Angeles","Los Angeles","North America","United States"],
+  ["America/Los_Angeles","San Francisco","North America","United States"],
+  ["America/Los_Angeles","San Diego","North America","United States"],
+  ["America/Los_Angeles","San Jose, California","North America","United States"],
+  ["America/Los_Angeles","Sacramento","North America","United States"],
+  ["America/Los_Angeles","Seattle","North America","United States"],
+  ["America/Los_Angeles","Portland","North America","United States"],
+  ["America/Los_Angeles","Las Vegas","North America","United States"],
+  ["America/Vancouver","Vancouver","North America","Canada"],
+  ["America/Vancouver","Victoria, BC","North America","Canada"],
+  ["America/Anchorage","Anchorage","North America","United States"],
+  ["Pacific/Honolulu","Honolulu","North America","United States"],
+
+  // Mexico, Central America & Caribbean
+  ["America/Mexico_City","Mexico City","Mexico, Central America & Caribbean","Mexico"],
+  ["America/Mexico_City","Guadalajara","Mexico, Central America & Caribbean","Mexico"],
+  ["America/Monterrey","Monterrey","Mexico, Central America & Caribbean","Mexico"],
+  ["America/Tijuana","Tijuana","Mexico, Central America & Caribbean","Mexico"],
+  ["America/Cancun","Cancún","Mexico, Central America & Caribbean","Mexico"],
+  ["America/Panama","Panama City","Mexico, Central America & Caribbean","Panama"],
+  ["America/Costa_Rica","San José, Costa Rica","Mexico, Central America & Caribbean","Costa Rica"],
+  ["America/Guatemala","Guatemala City","Mexico, Central America & Caribbean","Guatemala"],
+  ["America/Havana","Havana","Mexico, Central America & Caribbean","Cuba"],
+  ["America/Jamaica","Kingston, Jamaica","Mexico, Central America & Caribbean","Jamaica"],
+  ["America/Santo_Domingo","Santo Domingo","Mexico, Central America & Caribbean","Dominican Republic"],
+  ["America/Puerto_Rico","San Juan, Puerto Rico","Mexico, Central America & Caribbean","Puerto Rico"],
+  ["America/Nassau","Nassau","Mexico, Central America & Caribbean","Bahamas"],
+  ["America/Barbados","Bridgetown, Barbados","Mexico, Central America & Caribbean","Barbados"],
+  ["America/Port_of_Spain","Port of Spain","Mexico, Central America & Caribbean","Trinidad and Tobago"],
+
+  // South America
+  ["America/Bogota","Bogotá","South America","Colombia"],
+  ["America/Lima","Lima","South America","Peru"],
+  ["America/Guayaquil","Quito / Guayaquil","South America","Ecuador"],
+  ["America/Caracas","Caracas","South America","Venezuela"],
+  ["America/La_Paz","La Paz","South America","Bolivia"],
+  ["America/Asuncion","Asunción","South America","Paraguay"],
+  ["America/Montevideo","Montevideo","South America","Uruguay"],
+  ["America/Santiago","Santiago","South America","Chile"],
+  ["America/Buenos_Aires","Buenos Aires","South America","Argentina"],
+  ["America/Sao_Paulo","São Paulo","South America","Brazil"],
+  ["America/Sao_Paulo","Rio de Janeiro","South America","Brazil"],
+  ["America/Manaus","Manaus","South America","Brazil"],
+
+  // Europe
+  ["Atlantic/Reykjavik","Reykjavik","Europe","Iceland"],
+  ["Atlantic/Azores","Azores","Europe","Portugal"],
+  ["Europe/London","London","Europe","United Kingdom"],
+  ["Europe/Dublin","Dublin","Europe","Ireland"],
+  ["Europe/Lisbon","Lisbon","Europe","Portugal"],
+  ["Europe/Madrid","Madrid","Europe","Spain"],
+  ["Europe/Madrid","Barcelona","Europe","Spain"],
+  ["Europe/Paris","Paris","Europe","France"],
+  ["Europe/Brussels","Brussels","Europe","Belgium"],
+  ["Europe/Amsterdam","Amsterdam","Europe","Netherlands"],
+  ["Europe/Luxembourg","Luxembourg","Europe","Luxembourg"],
+  ["Europe/Berlin","Berlin","Europe","Germany"],
+  ["Europe/Berlin","Frankfurt","Europe","Germany"],
+  ["Europe/Berlin","Munich","Europe","Germany"],
+  ["Europe/Zurich","Zurich","Europe","Switzerland"],
+  ["Europe/Zurich","Geneva","Europe","Switzerland"],
+  ["Europe/Rome","Rome","Europe","Italy"],
+  ["Europe/Rome","Milan","Europe","Italy"],
+  ["Europe/Copenhagen","Copenhagen","Europe","Denmark"],
+  ["Europe/Oslo","Oslo","Europe","Norway"],
+  ["Europe/Stockholm","Stockholm","Europe","Sweden"],
+  ["Europe/Helsinki","Helsinki","Europe","Finland"],
+  ["Europe/Warsaw","Warsaw","Europe","Poland"],
+  ["Europe/Prague","Prague","Europe","Czech Republic"],
+  ["Europe/Vienna","Vienna","Europe","Austria"],
+  ["Europe/Budapest","Budapest","Europe","Hungary"],
+  ["Europe/Belgrade","Belgrade","Europe","Serbia"],
+  ["Europe/Zagreb","Zagreb","Europe","Croatia"],
+  ["Europe/Athens","Athens","Europe","Greece"],
+  ["Europe/Sofia","Sofia","Europe","Bulgaria"],
+  ["Europe/Bucharest","Bucharest","Europe","Romania"],
+  ["Europe/Riga","Riga","Europe","Latvia"],
+  ["Europe/Vilnius","Vilnius","Europe","Lithuania"],
+  ["Europe/Tallinn","Tallinn","Europe","Estonia"],
+  ["Europe/Kyiv","Kyiv","Europe","Ukraine"],
+  ["Europe/Istanbul","Istanbul","Europe","Turkey"],
+  ["Europe/Moscow","Moscow","Europe","Russia"],
+
+  // Africa
+  ["Africa/Casablanca","Casablanca","Africa","Morocco"],
+  ["Africa/Algiers","Algiers","Africa","Algeria"],
+  ["Africa/Tunis","Tunis","Africa","Tunisia"],
+  ["Africa/Dakar","Dakar","Africa","Senegal"],
+  ["Africa/Accra","Accra","Africa","Ghana"],
+  ["Africa/Abidjan","Abidjan","Africa","Ivory Coast"],
+  ["Africa/Lagos","Lagos","Africa","Nigeria"],
+  ["Africa/Lagos","Abuja","Africa","Nigeria"],
+  ["Africa/Cairo","Cairo","Africa","Egypt"],
+  ["Africa/Khartoum","Khartoum","Africa","Sudan"],
+  ["Africa/Addis_Ababa","Addis Ababa","Africa","Ethiopia"],
+  ["Africa/Nairobi","Nairobi","Africa","Kenya"],
+  ["Africa/Dar_es_Salaam","Dar es Salaam","Africa","Tanzania"],
+  ["Africa/Kinshasa","Kinshasa","Africa","DR Congo"],
+  ["Africa/Luanda","Luanda","Africa","Angola"],
+  ["Africa/Johannesburg","Johannesburg","Africa","South Africa"],
+  ["Africa/Johannesburg","Cape Town","Africa","South Africa"],
+
+  // Middle East
+  ["Asia/Jerusalem","Jerusalem / Tel Aviv","Middle East","Israel"],
+  ["Asia/Beirut","Beirut","Middle East","Lebanon"],
+  ["Asia/Amman","Amman","Middle East","Jordan"],
+  ["Asia/Baghdad","Baghdad","Middle East","Iraq"],
+  ["Asia/Riyadh","Riyadh","Middle East","Saudi Arabia"],
+  ["Asia/Riyadh","Jeddah","Middle East","Saudi Arabia"],
+  ["Asia/Kuwait","Kuwait City","Middle East","Kuwait"],
+  ["Asia/Qatar","Doha","Middle East","Qatar"],
+  ["Asia/Dubai","Dubai","Middle East","United Arab Emirates"],
+  ["Asia/Dubai","Abu Dhabi","Middle East","United Arab Emirates"],
+  ["Asia/Muscat","Muscat","Middle East","Oman"],
+  ["Asia/Tehran","Tehran","Middle East","Iran"],
+  ["Asia/Baku","Baku","Middle East","Azerbaijan"],
+  ["Asia/Yerevan","Yerevan","Middle East","Armenia"],
+  ["Asia/Tbilisi","Tbilisi","Middle East","Georgia"],
+
+  // South Asia
+  ["Asia/Karachi","Karachi","South Asia","Pakistan"],
+  ["Asia/Karachi","Lahore","South Asia","Pakistan"],
+  ["Asia/Karachi","Islamabad","South Asia","Pakistan"],
+  ["Asia/Kolkata","Mumbai","South Asia","India"],
+  ["Asia/Kolkata","New Delhi","South Asia","India"],
+  ["Asia/Kolkata","Bengaluru","South Asia","India"],
+  ["Asia/Kolkata","Chennai","South Asia","India"],
+  ["Asia/Kolkata","Hyderabad","South Asia","India"],
+  ["Asia/Kathmandu","Kathmandu","South Asia","Nepal"],
+  ["Asia/Dhaka","Dhaka","South Asia","Bangladesh"],
+  ["Asia/Colombo","Colombo","South Asia","Sri Lanka"],
+
+  // Southeast Asia
+  ["Asia/Yangon","Yangon","Southeast Asia","Myanmar"],
+  ["Asia/Bangkok","Bangkok","Southeast Asia","Thailand"],
+  ["Asia/Phnom_Penh","Phnom Penh","Southeast Asia","Cambodia"],
+  ["Asia/Vientiane","Vientiane","Southeast Asia","Laos"],
+  ["Asia/Ho_Chi_Minh","Ho Chi Minh City","Southeast Asia","Vietnam"],
+  ["Asia/Ho_Chi_Minh","Hanoi","Southeast Asia","Vietnam"],
+  ["Asia/Jakarta","Jakarta","Southeast Asia","Indonesia"],
+  ["Asia/Singapore","Singapore","Southeast Asia","Singapore"],
+  ["Asia/Kuala_Lumpur","Kuala Lumpur","Southeast Asia","Malaysia"],
+  ["Asia/Manila","Manila","Southeast Asia","Philippines"],
+
+  // East & Central Asia
+  ["Asia/Hong_Kong","Hong Kong","East & Central Asia","Hong Kong"],
+  ["Asia/Shanghai","Shanghai","East & Central Asia","China"],
+  ["Asia/Shanghai","Beijing","East & Central Asia","China"],
+  ["Asia/Shanghai","Shenzhen","East & Central Asia","China"],
+  ["Asia/Taipei","Taipei","East & Central Asia","Taiwan"],
+  ["Asia/Seoul","Seoul","East & Central Asia","South Korea"],
+  ["Asia/Tokyo","Tokyo","East & Central Asia","Japan"],
+  ["Asia/Tokyo","Osaka","East & Central Asia","Japan"],
+  ["Asia/Ulaanbaatar","Ulaanbaatar","East & Central Asia","Mongolia"],
+  ["Asia/Almaty","Almaty","East & Central Asia","Kazakhstan"],
+  ["Asia/Tashkent","Tashkent","East & Central Asia","Uzbekistan"],
+
+  // Oceania & Pacific
+  ["Australia/Perth","Perth","Oceania & Pacific","Australia"],
+  ["Australia/Adelaide","Adelaide","Oceania & Pacific","Australia"],
+  ["Australia/Darwin","Darwin","Oceania & Pacific","Australia"],
+  ["Australia/Brisbane","Brisbane","Oceania & Pacific","Australia"],
+  ["Australia/Sydney","Sydney","Oceania & Pacific","Australia"],
+  ["Australia/Sydney","Canberra","Oceania & Pacific","Australia"],
+  ["Australia/Melbourne","Melbourne","Oceania & Pacific","Australia"],
+  ["Australia/Hobart","Hobart","Oceania & Pacific","Australia"],
+  ["Pacific/Auckland","Auckland","Oceania & Pacific","New Zealand"],
+  ["Pacific/Auckland","Wellington","Oceania & Pacific","New Zealand"],
+  ["Pacific/Fiji","Fiji","Oceania & Pacific","Fiji"],
+  ["Pacific/Guam","Guam","Oceania & Pacific","Guam"],
+  ["Pacific/Port_Moresby","Port Moresby","Oceania & Pacific","Papua New Guinea"],
+  ["Pacific/Noumea","Nouméa","Oceania & Pacific","New Caledonia"],
+  ["Pacific/Tahiti","Tahiti","Oceania & Pacific","French Polynesia"],
+  ["Pacific/Midway","Midway Island","Oceania & Pacific","United States"],
+  ["Pacific/Chatham","Chatham Islands","Oceania & Pacific","New Zealand"],
+
+  // Reference
+  ["UTC","UTC","Reference",""],
+];
+
+const theirZoneSelect = document.getElementById('theirZone');
+const yourZoneSelect = document.getElementById('yourZone');
+const zoneFilter = document.getElementById('zoneFilter');
+
+function offsetLabel(iana){
+  try{
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-US',{timeZone:iana,timeZoneName:'shortOffset'}).formatToParts(now);
+    const tzPart = parts.find(p=>p.type==='timeZoneName');
+    return tzPart ? tzPart.value.replace('GMT','UTC') : '';
+  }catch(e){ return ''; }
+}
+
+// Extra search terms per country so abbreviations and alt names also match
+// (this doesn't change what's displayed — only what a search matches against).
+const COUNTRY_ALIASES = {
+  "United States": "usa us america",
+  "United Kingdom": "uk britain england",
+  "United Arab Emirates": "uae emirates",
+  "South Korea": "korea",
+  "DR Congo": "congo democratic republic of the congo",
+  "Ivory Coast": "cote d'ivoire côte d'ivoire",
+  "Czech Republic": "czechia",
+  "Hong Kong": "china"
+};
+
+function buildOptions(select, filterText){
+  const q = (filterText||'').trim().toLowerCase();
+  const prevValue = select.value;
+  select.innerHTML = '';
+  const byRegion = {};
+  const order = [];
+  ZONES.forEach(([iana,label,region,country])=>{
+    if (q){
+      const aliases = COUNTRY_ALIASES[country] || '';
+      const hay = `${label} ${country} ${aliases} ${iana}`.toLowerCase();
+      if (!hay.includes(q)) return;
+    }
+    if (!byRegion[region]){ byRegion[region] = []; order.push(region); }
+    byRegion[region].push([iana,label,country]);
+  });
+  let count = 0;
+  const zonesSeen = new Set();
+  order.forEach(region=>{
+    const og = document.createElement('optgroup');
+    og.label = region;
+    byRegion[region].forEach(([iana,label,country])=>{
+      const opt = document.createElement('option');
+      opt.value = iana;
+      const suffix = country ? `, ${country}` : '';
+      opt.textContent = `${label}${suffix} — ${offsetLabel(iana)}`;
+      og.appendChild(opt);
+      count++;
+      zonesSeen.add(iana);
+    });
+    select.appendChild(og);
+  });
+  if ([...select.options].some(o=>o.value===prevValue)) select.value = prevValue;
+  return { count, uniqueZones: zonesSeen.size };
+}
+
+function updateMatchHint(hintEl, filterText, result){
+  const q = (filterText||'').trim();
+  if (!q){ hintEl.textContent = ''; return; }
+  if (result.count === 0){
+    hintEl.textContent = `No matches for "${q}"`;
+  } else if (result.count === 1){
+    hintEl.textContent = '';
+  } else if (result.uniqueZones === 1){
+    hintEl.textContent = `${result.count} cities found, all on the same time zone — pick any of them`;
+  } else {
+    hintEl.textContent = `${result.count} matches — tap the field above to see them all`;
+  }
+}
+
+// Populate both selects (your-zone select is never filtered by the search box)
+buildOptions(theirZoneSelect, '');
+buildOptions(yourZoneSelect, '');
+theirZoneSelect.value = 'Europe/Athens';
+yourZoneSelect.value = 'America/Toronto';
+
+const theirMatchHint = document.getElementById('theirMatchHint');
+const yourMatchHint = document.getElementById('yourMatchHint');
+
+zoneFilter.addEventListener('input', ()=> {
+  const result = buildOptions(theirZoneSelect, zoneFilter.value);
+  updateMatchHint(theirMatchHint, zoneFilter.value, result);
+  compute();
+});
+
+const yourZoneFilter = document.getElementById('yourZoneFilter');
+yourZoneFilter.addEventListener('input', ()=> {
+  const result = buildOptions(yourZoneSelect, yourZoneFilter.value);
+  updateMatchHint(yourMatchHint, yourZoneFilter.value, result);
+  compute();
+});
+
+// ---- Timezone math ----
+function getOffsetMinutes(timeZone, date){
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone, hour12:false,
+    year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', second:'2-digit'
+  });
+  const parts = dtf.formatToParts(date).reduce((acc,p)=>{ acc[p.type]=p.value; return acc; },{});
+  const hour = parts.hour === '24' ? '00' : parts.hour;
+  const asUTC = Date.UTC(
+    parseInt(parts.year), parseInt(parts.month)-1, parseInt(parts.day),
+    parseInt(hour), parseInt(parts.minute), parseInt(parts.second)
+  );
+  return Math.round((asUTC - date.getTime()) / 60000);
+}
+
+function zonedWallTimeToUtc(y, m, d, hh, mm, timeZone){
+  let guessMs = Date.UTC(y, m-1, d, hh, mm, 0);
+  let offset = getOffsetMinutes(timeZone, new Date(guessMs));
+  let utcMs = guessMs - offset*60000;
+  const offset2 = getOffsetMinutes(timeZone, new Date(utcMs));
+  if (offset2 !== offset){
+    utcMs = guessMs - offset2*60000;
+  }
+  return new Date(utcMs);
+}
+
+// Some mobile browsers have incomplete abbreviation data (EDT/CEST/etc) for
+// less common zones and throw on timeZoneName:'short'. Try it, then fall
+// back to the offset form, then to nothing — never let this crash compute().
+function zoneNameStyle(date, timeZone){
+  for (const style of ['short','shortOffset']){
+    try{
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: style, hour:'numeric' }).formatToParts(date);
+      const tz = parts.find(p=>p.type==='timeZoneName');
+      if (tz && tz.value) return tz.value.replace('GMT','UTC');
+    }catch(e){ /* try next style */ }
+  }
+  return '';
+}
+
+function formatFull(date, timeZone){
+  try{
+    const base = new Intl.DateTimeFormat('en-US', {
+      timeZone, weekday:'short', month:'short', day:'numeric', year:'numeric',
+      hour:'numeric', minute:'2-digit', hour12:true
+    }).format(date);
+    const tzName = zoneNameStyle(date, timeZone);
+    return tzName ? `${base} ${tzName}` : base;
+  }catch(e){
+    return '—';
+  }
+}
+
+function formatParts(date, timeZone){
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone, hour:'numeric', minute:'2-digit', hour12:true
+  });
+  const parts = dtf.formatToParts(date).reduce((acc,p)=>{ acc[p.type]=p.value; return acc; },{});
+  parts.timeZoneName = zoneNameStyle(date, timeZone);
+  return parts;
+}
+
+function dateOnlyISO(date, timeZone){
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year:'numeric', month:'2-digit', day:'2-digit' }).format(date);
+}
+
+function compute(){
+  const dateEl = document.getElementById('meetingDate');
+  const timeEl = document.getElementById('theirTime');
+  const errorEl = document.getElementById('errorMsg');
+  errorEl.classList.remove('show');
+
+  if (!dateEl.value || !timeEl.value) return;
+
+  const [y,m,d] = dateEl.value.split('-').map(Number);
+  const [hh,mm] = timeEl.value.split(':').map(Number);
+  const theirZone = theirZoneSelect.value;
+  const yourZone = yourZoneSelect.value;
+
+  let utcMoment;
+  try{
+    utcMoment = zonedWallTimeToUtc(y,m,d,hh,mm,theirZone);
+  }catch(e){
+    errorEl.textContent = `Couldn't convert that: ${e && e.message ? e.message : 'unknown error'}. Try a different location.`;
+    errorEl.classList.add('show');
+    return;
+  }
+
+  // Each piece below is independent — one failing shouldn't blank the rest.
+  try{
+    const yourParts = formatParts(utcMoment, yourZone);
+    const tag = [yourParts.dayPeriod, yourParts.timeZoneName].filter(Boolean).join(' ');
+    document.getElementById('flapTime').innerHTML =
+      `${yourParts.hour}:${yourParts.minute} <span class="zone-tag">${tag}</span>`;
+
+    const yourFull = new Intl.DateTimeFormat('en-US', { timeZone: yourZone, weekday:'long', month:'long', day:'numeric', year:'numeric' }).format(utcMoment);
+    document.getElementById('flapDate').textContent = yourFull;
+  }catch(e){
+    errorEl.textContent = `Couldn't display your time zone: ${e.message}`;
+    errorEl.classList.add('show');
+  }
+
+  try{
+    const theirDateISO = dateEl.value;
+    const yourDateISO = dateOnlyISO(utcMoment, yourZone);
+    const shiftEl = document.getElementById('dayShift');
+    if (theirDateISO !== yourDateISO){
+      const diffDays = Math.round((new Date(yourDateISO) - new Date(theirDateISO)) / 86400000);
+      shiftEl.textContent = diffDays > 0 ? `+${diffDays} day` : `${diffDays} day`;
+      shiftEl.classList.remove('none');
+    } else {
+      shiftEl.classList.add('none');
+    }
+  }catch(e){ /* day-shift badge is a nice-to-have, skip silently */ }
+
+  try{
+    document.getElementById('metaTheir').textContent = formatFull(utcMoment, theirZone);
+
+    const theirOffset = getOffsetMinutes(theirZone, utcMoment);
+    const yourOffset = getOffsetMinutes(yourZone, utcMoment);
+    const diffHrs = (yourOffset - theirOffset) / 60;
+    const sign = diffHrs > 0 ? '+' : '';
+    document.getElementById('metaDiff').textContent = `${sign}${diffHrs}h (your zone vs theirs)`;
+  }catch(e){
+    errorEl.textContent = `Couldn't compute the offset detail: ${e.message}`;
+    errorEl.classList.add('show');
+  }
+}
+
+// ---- Init ----
+const today = new Date();
+const localISO = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+document.getElementById('meetingDate').value = localISO;
+
+[document.getElementById('meetingDate'), document.getElementById('theirTime'), theirZoneSelect, yourZoneSelect]
+  .forEach(el => el.addEventListener('change', compute));
+
+compute();
+</script>
+</body>
+</html>
